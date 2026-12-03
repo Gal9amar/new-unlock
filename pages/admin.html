@@ -360,7 +360,9 @@
 <div class="confirm-overlay" id="reviewsPasteOverlay">
   <div class="confirm-box" style="max-width:560px;width:92%">
     <h4>עדכון ביקורות ידני</h4>
-    <p id="reviewsPasteMsg" style="font-size:.9rem">midrag חוסם משיכה אוטומטית. פתח את דף מידרג בדפדפן, לחץ Ctrl+U (או קליק ימני ← הצג מקור), סמן הכול (Ctrl+A), העתק והדבק כאן.</p>
+    <p id="reviewsPasteMsg" style="font-size:.9rem">midrag חוסם משיכה אוטומטית. פתח את דף מידרג בדפדפן, שמור אותו (Ctrl+S ← \"דף אינטרנט, HTML בלבד\") והעלה את הקובץ כאן, או העתק את מקור הדף (Ctrl+U) והדבק.</p>
+    <input type="file" id="reviewsFile" accept=".html,.htm,text/html" style="margin-bottom:8px" onchange="loadReviewsFile(this)">
+    <p style="font-size:.8rem;margin:0 0 6px">או הדבק את הקוד:</p>
     <textarea id="reviewsPasteArea" style="width:100%;height:160px;direction:ltr;font-size:.75rem" placeholder="הדבק כאן את קוד ה-HTML של דף מידרג"></textarea>
     <div class="confirm-btns">
       <button class="btn btn-outline" onclick="closeReviewsPaste()">ביטול</button>
@@ -855,6 +857,14 @@
     return res.json();
   }
 
+  window.loadReviewsFile = function(input) {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { document.getElementById('reviewsPasteArea').value = r.result; };
+    r.readAsText(f, 'utf-8');
+  };
+
   window.closeReviewsPaste = function() {
     document.getElementById('reviewsPasteOverlay').classList.remove('visible');
   };
@@ -870,6 +880,7 @@
       if (json && json.success) {
         closeReviewsPaste();
         document.getElementById('reviewsPasteArea').value = '';
+        document.getElementById('reviewsFile').value = '';
         alert(`עודכן! ${json.parsed} ביקורות נקראו מידרג, ${json.reviews} מוצגות באתר. הפעל פרסום כדי לראות באתר.`);
       } else if (json) {
         msg.textContent = json.error || 'שגיאה';
