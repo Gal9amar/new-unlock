@@ -121,27 +121,33 @@ exports.handler = async (event) => {
   const GITHUB_PAT = process.env.GITHUB_PAT;
   if (!GITHUB_PAT) return json(500, { error: 'GITHUB_PAT not set' });
 
+  // Two modes: the admin pastes the page HTML himself (midrag's AWS WAF
+  // CAPTCHA blocks server-to-server fetches), or we try fetching directly.
   let html = '';
-  try {
-    const res = await fetchUrl(MIDRAG_URL);
-    html = res.body;
-  } catch (e) {
-    return json(500, { error: 'Failed to fetch midrag: ' + e.message });
+  let body = {};
+  try { body = JSON.parse(event.body || '{}'); } catch { body = {}; }
+  if (typeof body.html === 'string' && body.html.length > 0) {
+    html = body.html.slice(0, 5 * 1024 * 1024);
+  } else {
+    try {
+      const res = await fetchUrl(MIDRAG_URL);
+      if (res.status !== 200) {
+        return json(422, { error: `midrag חסם את הבקשה (סטטוס ${res.status}). הדבק את קוד הדף ידנית.`, needsManual: true });
+      }
+      html = res.body;
+    } catch (e) {
+      return json(500, { error: 'Failed to fetch midrag: ' + e.message, needsManual: true });
+    }
   }
 
   const { overallRating, totalReviews, reviews } = parseReviews(html);
-
-  const fallback = [
-    { name: "עמית עזר, נס ציונה.", rating: null, date: "05/04/2026", text: "הוא היה בסדר גמור, והשירות מצוין!", source: 'midrag' },
-    { name: "שי שיוביץ, נס ציונה.", rating: null, date: "24/03/2026", text: "הוא היה 100 אחוז. הוא טוב מאוד והיה בסדר גמור.", source: 'midrag' },
-    { name: "דנית ש. נס ציונה.", rating: null, date: "22/03/2026", text: "הוא היה ממש נחמד! בא מהר וסיים מהר.", source: 'midrag' },
-    { name: "שרון שפיר, נס ציונה.", rating: null, date: "18/03/2026", text: "הגיע מהר, עבד מקצועי ומחיר הוגן. ממליצה בחום!", source: 'midrag' },
-    { name: "שלמה וייס", rating: null, date: "08/02/2026", text: "גבי היה בסדר גמור! הייתה לי עוד בעיה אחרת בדלת. הוא סידר את זה ולא לקח תשלום.", source: 'midrag' },
-  ];
+  if (reviews.length === 0) {
+    return json(422, { error: 'לא נמצאו ביקורות ב-HTML (ייתכן שזה דף אימות או מבנה שהשתנה).', needsManual: true });
+  }
 
   const HIDDEN_NAMES = ['נועה זכריה'];
   const filteredReviews = reviews.filter(r => !HIDDEN_NAMES.some(n => r.name.includes(n)));
-  const finalReviews = filteredReviews.length >= 4 ? filteredReviews : fallback;
+  const finalReviews = filteredReviews;
   const surveyReviews = await fetchSurveyReviews();
   const featured = [...finalReviews, ...surveyReviews]
     .filter(r => r.text && r.text.length > 10)
@@ -152,10 +158,16 @@ exports.handler = async (event) => {
     })
     .slice(0, 60); // sanity cap — front-end paginates 8 at a time via "טען עוד"
 
+  let prev = {};
+  try {
+    const cur = await githubRequest('GET', `/repos/${GITHUB_REPO}/contents/${FILE_PATH}`, GITHUB_PAT);
+    if (cur.status === 200) prev = JSON.parse(Buffer.from(cur.body.content, 'base64').toString('utf8'));
+  } catch { prev = {}; }
+
   const output = {
     updatedAt:     new Date().toISOString(),
-    overallRating: overallRating || 9.94,
-    totalReviews:  totalReviews  || 66,
+    overallRating: overallRating || prev.overallRating || null,
+    totalReviews:  totalReviews  || prev.totalReviews  || reviews.length,
     sourceUrl:     MIDRAG_URL,
     featured
   };
@@ -183,6 +195,6 @@ exports.handler = async (event) => {
     total: output.totalReviews,
     reviews: featured.length,
     fromSurvey: surveyReviews.length,
-    usedFallback: reviews.length < 4
+    parsed: reviews.length
   });
 };

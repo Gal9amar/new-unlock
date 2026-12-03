@@ -356,6 +356,19 @@
   </div>
 </div>
 
+<!-- PASTE MIDRAG HTML -->
+<div class="confirm-overlay" id="reviewsPasteOverlay">
+  <div class="confirm-box" style="max-width:560px;width:92%">
+    <h4>עדכון ביקורות ידני</h4>
+    <p id="reviewsPasteMsg" style="font-size:.9rem">midrag חוסם משיכה אוטומטית. פתח את דף מידרג בדפדפן, לחץ Ctrl+U (או קליק ימני ← הצג מקור), סמן הכול (Ctrl+A), העתק והדבק כאן.</p>
+    <textarea id="reviewsPasteArea" style="width:100%;height:160px;direction:ltr;font-size:.75rem" placeholder="הדבק כאן את קוד ה-HTML של דף מידרג"></textarea>
+    <div class="confirm-btns">
+      <button class="btn btn-outline" onclick="closeReviewsPaste()">ביטול</button>
+      <button class="btn btn-reviews" id="reviewsPasteSend" onclick="sendPastedReviews()">עדכן</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
@@ -829,11 +842,44 @@
   });
 
   // ── Update Reviews from Midrag ──────────────────────────
+  // Tries a direct fetch first; midrag sits behind an AWS WAF CAPTCHA, so on
+  // failure we fall back to a paste-the-page-source dialog.
+  async function postReviews(html) {
+    const token = await window.getIdToken();
+    if (!token) { alert('יש להתחבר תחילה'); return null; }
+    const res = await fetch('/.netlify/functions/update-reviews', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(html ? { html } : {})
+    });
+    return res.json();
+  }
+
+  window.closeReviewsPaste = function() {
+    document.getElementById('reviewsPasteOverlay').classList.remove('visible');
+  };
+
+  window.sendPastedReviews = async function() {
+    const html = document.getElementById('reviewsPasteArea').value.trim();
+    const msg = document.getElementById('reviewsPasteMsg');
+    const send = document.getElementById('reviewsPasteSend');
+    if (html.length < 200) { msg.textContent = 'הטקסט שהודבק קצר מדי.'; return; }
+    send.disabled = true; send.textContent = 'מעדכן...';
+    try {
+      const json = await postReviews(html);
+      if (json && json.success) {
+        closeReviewsPaste();
+        document.getElementById('reviewsPasteArea').value = '';
+        alert(`עודכן! ${json.parsed} ביקורות נקראו מידרג, ${json.reviews} מוצגות באתר. הפעל פרסום כדי לראות באתר.`);
+      } else if (json) {
+        msg.textContent = json.error || 'שגיאה';
+      }
+    } catch (e) { msg.textContent = e.message; }
+    send.disabled = false; send.textContent = 'עדכן';
+  };
+
   window.updateReviews = async function() {
     const btns = Array.from(document.querySelectorAll('.js-reviews-btn'));
-    const token = await window.getIdToken();
-    if (!token) { alert('יש להתחבר תחילה'); return; }
-
     const setLabel = (t) => btns.forEach(btn => {
       const lbl = btn.querySelector('.btn-label');
       if (lbl) lbl.textContent = t; else btn.textContent = t;
@@ -845,14 +891,15 @@
     setLabel('מעדכן...');
 
     try {
-      const res = await fetch('/.netlify/functions/update-reviews', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
-      const json = await res.json();
+      const json = await postReviews();
+      if (!json) { reset(); return; }
       if (json.success) {
-        setLabel(`עודכן! ${json.total} ביקורות`);
+        setLabel(`עודכן! ${json.parsed} ביקורות מידרג`);
         setTimeout(reset, 5000);
+      } else if (json.needsManual) {
+        reset();
+        document.getElementById('reviewsPasteMsg').textContent = json.error;
+        document.getElementById('reviewsPasteOverlay').classList.add('visible');
       } else {
         setLabel(json.error || 'שגיאה');
         setTimeout(reset, 4000);
