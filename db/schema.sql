@@ -91,3 +91,15 @@ CREATE TABLE IF NOT EXISTS settings (
   key    TEXT PRIMARY KEY,
   value  TEXT NOT NULL
 );
+
+-- Invoice copies not sent automatically (no matching phone). The owner replies to
+-- the alert with a phone number and whatsapp-webhook sends the document.
+CREATE TABLE IF NOT EXISTS pending_doc_sends (
+  id           TEXT PRIMARY KEY,
+  owner_msg_id TEXT,
+  name         TEXT NOT NULL,
+  doc_label    TEXT NOT NULL,
+  url          TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  sent_at      TEXT
+);

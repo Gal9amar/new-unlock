@@ -155,6 +155,14 @@ https://www.midrag.co.il/SpCard/Sp/138646?areaId=7&serviceId=1993&sortByCategory
 
 ---
 
+## שליחת חשבונית ללקוח בוואטסאפ + תשובה עם מספר
+
+- `whatsapp-invoice-copy` (נקרא מ-Apps Script ב-Gmail) מחפש טלפון לפי שם. אם נמצא – שולח ללקוח. אם לא – שולח לבעלים הודעה "לא נמצא טלפון תואם", ושומר את המסמך בטבלת `pending_doc_sends`.
+- **להשיב (Reply) להודעה הזו עם מספר טלפון** → `whatsapp-webhook` שולח את המסמך למספר ומאשר לבעלים. מספר ללא ציטוט משמש רק אם יש בדיוק מסמך ממתין אחד. תוקף 72 שעות.
+- הגדרה חד-פעמית: משתנה סביבה `WHATSAPP_WEBHOOK_SECRET` ב-Netlify, ובקונסולת Green API: `webhookUrl` = `https://hamanulan.com/.netlify/functions/whatsapp-webhook?secret=<הסוד>` עם `incomingWebhook` ו-`outgoingWebhook` = yes.
+
+---
+
 ## עמוד sendinfo (pages/sendinfo.html)
 
 טופס שליחת פרטי לקוח לצורך הפקת חשבונית.

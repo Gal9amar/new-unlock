@@ -2,7 +2,9 @@ const crypto = require('crypto');
 const { getDb } = require('./_lib/db');
 const { isEnabled } = require('./_lib/settings');
 const { json, str } = require('./_lib/http');
-const { notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone } = require('./_lib/whatsapp');
+const { notifyOwnerWhatsapp, toWhatsappPhone } = require('./_lib/whatsapp');
+const { sendDocToCustomer } = require('./_lib/send-doc');
+const { addPending, setOwnerMessageId } = require('./_lib/pending-docs');
 
 // Called by a Google Apps Script running in the owner's Gmail (not by a browser),
 // each time EZcount/Hyp's "download your document" copy email arrives. The email
@@ -45,21 +47,6 @@ async function findCustomerPhones(name) {
   return matches.length ? [toWhatsappPhone(matches[0].phone)] : [];
 }
 
-// EZcount's "copy" link 302-redirects to the PDF itself. Returns the final PDF
-// URL, or '' if the link isn't an EZcount link or doesn't lead to a PDF (the
-// caller then just sends the link as text).
-async function resolvePdfUrl(url) {
-  try {
-    if (!/^https:\/\/([a-z0-9-]+\.)*ezcount\.co\.il\//i.test(url)) return '';
-    const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(8000) });
-    const isPdf = res.ok && /application\/pdf/i.test(res.headers.get('content-type') || '');
-    if (res.body) res.body.cancel().catch(() => {});
-    return isPdf ? res.url : '';
-  } catch {
-    return '';
-  }
-}
-
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
@@ -92,31 +79,23 @@ exports.handler = async (event) => {
     const phones = await findCustomerPhones(name);
 
     if (phones.length) {
-      const text = [
-        `שלום ${name} 😊`,
-        '',
-        `${docLabel} מצורפת.`,
-        '',
-        'תודה שבחרת בגבי המנעולן! 🔐',
-        'לכל שאלה אנחנו זמינים 24/7: 053-388-8381',
-        'https://hamanulan.com/',
-      ].join('\n');
-
-      const pdfUrl = await resolvePdfUrl(url);
-      const fileSent = pdfUrl && await notifyCustomerWhatsappFile(phones[0], pdfUrl, `${docLabel}.pdf`, text, { label: name });
-      if (!fileSent) {
-        // Couldn't attach the PDF: send the link instead so the customer still gets the document.
-        await notifyCustomerWhatsapp(phones[0], text.replace('מצורפת.', 'להורדה:\n' + url), { label: name });
-      }
-      return json(200, { ok: true, sent: 'customer', as: fileSent ? 'file' : 'link' });
+      const as = await sendDocToCustomer({ phone: phones[0], name, docLabel, url });
+      return json(200, { ok: true, sent: 'customer', as });
     }
 
-    await notifyOwnerWhatsapp([
+    // No matching phone: tell the owner, and remember the document so a reply to
+    // this message with a phone number sends it (see whatsapp-webhook).
+    const pendingId = await addPending({ name, docLabel, url });
+    const r = await notifyOwnerWhatsapp([
       `⚠️ ${docLabel} עבור ${name} לא נשלחה ללקוח אוטומטית`,
       'לא נמצא טלפון תואם לפי שם.',
-      'העבר ידנית:',
+      '',
+      '↩️ להשיב להודעה זו עם מספר טלפון (למשל 050-1234567) והמסמך יישלח ללקוח.',
+      '',
+      'או להעביר ידנית:',
       url,
     ].join('\n'));
+    if (r.ok && r.id) await setOwnerMessageId(pendingId, r.id);
     return json(200, { ok: true, sent: 'owner' });
   } catch (e) {
     return json(500, { error: e.message });
