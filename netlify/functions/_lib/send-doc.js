@@ -1,5 +1,6 @@
 const { notifyCustomerWhatsapp, notifyCustomerWhatsappFile, notifyOwnerWhatsapp, toWhatsappPhone } = require('./whatsapp');
 const { scheduleSurvey } = require('./survey-requests');
+const { logDocSend } = require('./customer-history');
 const { addPending, setOwnerMessageId } = require('./pending-docs');
 
 // EZcount's "copy" link 302-redirects to the PDF itself. Returns the final PDF
@@ -36,6 +37,7 @@ async function sendDocToCustomer({ phone, name, docLabel, url }, opts = {}) {
   // Couldn't attach the PDF: send the link instead so the customer still gets the document.
   const sent = fileSent || await notifyCustomerWhatsapp(phone, text.replace('מצורפת.', 'להורדה:\n' + url), { label: name });
   if (!sent) return 'failed';
+  await logDocSend({ phone, name, docLabel, url, as: fileSent ? 'file' : 'link' });
   if (opts.survey !== false) {
     try { await scheduleSurvey({ name, phone: toWhatsappPhone(phone) }); } catch (e) { console.error('survey schedule failed:', e.message); }
   }

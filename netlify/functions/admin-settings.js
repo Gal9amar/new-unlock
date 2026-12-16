@@ -1,6 +1,6 @@
 const { verifyAdmin } = require('./_lib/verify-admin');
 const { json, preflight } = require('./_lib/http');
-const { getSettings, setSetting, DEFAULTS, TEXT_DEFAULTS } = require('./_lib/settings');
+const { getSettings, setSetting, DEFAULTS, TEXT_DEFAULTS, NUMBER_SETTINGS } = require('./_lib/settings');
 const { toWhatsappPhone } = require('./_lib/whatsapp');
 
 // Admin: read and change settings. Body of a PUT is {key, enabled} for on/off
@@ -40,6 +40,11 @@ exports.handler = async (event) => {
           if (raw && !phone) return json(400, { error: 'מספר טלפון לא תקין' });
           await setSetting(b.key, phone);
         }
+      } else if (b.key in NUMBER_SETTINGS) {
+        const [, min, max] = NUMBER_SETTINGS[b.key];
+        const n = Number(String(b.value).trim());
+        if (!Number.isInteger(n) || n < min || n > max) return json(400, { error: `ערך חייב להיות מספר שלם בין ${min} ל-${max}` });
+        await setSetting(b.key, n);
       } else {
         return json(400, { error: 'Unknown setting' });
       }

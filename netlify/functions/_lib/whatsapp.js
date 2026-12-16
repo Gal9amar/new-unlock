@@ -45,6 +45,7 @@ async function sendWhatsappDetailed(chatPhone, text) {
 // Whether a number has WhatsApp (Green API checkWhatsapp). true / false, or null when
 // the check itself couldn't run (no config, API down) so callers can still try sending.
 async function isOnWhatsapp(chatPhone) {
+  if (!(await isEnabled('whatsapp_number_check'))) return null;
   const url = apiUrl('checkWhatsapp');
   if (!url || !chatPhone) return null;
   try {
@@ -156,6 +157,18 @@ async function notifyOwnerWhatsapp(text) {
   return { ...(await sendWhatsappDetailed(phone, text)), to: phone };
 }
 
+// Alert for all managers: the owner (admin "owner alerts" switch applies) plus the
+// numbers in the admin copy list (its own switch applies). Never throws.
+async function notifyManagersWhatsapp(text) {
+  const r = await notifyOwnerWhatsapp(text);
+  try {
+    for (const copyTo of await getCopyPhones(r.to || '')) await sendWhatsapp(copyTo, text);
+  } catch (e) {
+    console.error('managers copy failed:', e.message);
+  }
+  return r;
+}
+
 // Converts a customer-typed Israeli number (050-1234567, +972 50 123 4567,
 // 501234567) to Green API's international format (972501234567). Returns ''
 // for anything that doesn't look like a valid Israeli number, so callers skip
@@ -223,4 +236,4 @@ async function notifyCustomerWhatsappFile(rawPhone, fileUrl, fileName, caption, 
   return true;
 }
 
-module.exports = { isOnWhatsapp, sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };
+module.exports = { notifyManagersWhatsapp, isOnWhatsapp, sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };

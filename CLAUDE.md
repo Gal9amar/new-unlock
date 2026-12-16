@@ -161,6 +161,15 @@ https://www.midrag.co.il/SpCard/Sp/138646?areaId=7&serviceId=1993&sortByCategory
 - **להשיב (Reply) להודעה הזו עם מספר טלפון** → `whatsapp-webhook` שולח את המסמך למספר ומאשר לבעלים. מספר ללא ציטוט משמש רק אם יש בדיוק מסמך ממתין אחד. תוקף 72 שעות.
 - הגדרה חד-פעמית: משתנה סביבה `WHATSAPP_WEBHOOK_SECRET` ב-Netlify, ובקונסולת Green API: `webhookUrl` = `https://hamanulan.com/.netlify/functions/whatsapp-webhook?secret=<הסוד>` עם `incomingWebhook` ו-`outgoingWebhook` = yes.
 
+### תוספות ניהול (כולן עם מתג/הגדרות בפאנל Admin → הגדרות)
+- **בדיקת מספר** (`whatsapp_number_check`): לפני שליחה בודקים ב-Green API שהמספר בוואטסאפ; כישלון שליחה מדווח למנהל.
+- **סקר ללקוח** (`whatsapp_survey`, `survey_delay_hours`): `send-survey-requests` (שעתי) שולח קישור לסקר X שעות אחרי החשבונית, 9:00–20:00, פעם ל-60 יום למספר.
+- **דוח שבועי** (`weekly_report`, יום/שעה): `weekly-report` (שעתי, בודק שעון ישראל). בקשות חשבונית, הכנסה מחשבוניות שהופקו, דירוג ממוצע.
+- **התראת סקר נמוך** (`low_survey_alert`, `low_survey_max_stars`): נשלחת מ-`save-survey`.
+- **תזכורת חשבונית פתוחה** (`invoice_reminder`, שעה, `invoice_reminder_stale_hours`): `open-invoice-reminders`, פעם ביום, רק כשיש פתוחות.
+- **היסטוריית לקוח** (`customer_history`): מסמכים שנשלחו נשמרים ב-`doc_sends`; כפתור "היסטוריית לקוח" בעמוד החשבוניות (`admin-customer-history`).
+- "מנהלים" = מספר המנהל + מספרי ההעתק (`notifyManagersWhatsapp`). כפתורי בדיקה לדוח ולתזכורת באדמין.
+
 ---
 
 ## עמוד sendinfo (pages/sendinfo.html)

@@ -7,6 +7,11 @@ const DEFAULTS = {
   whatsapp_customers: true, // WhatsApp messages sent to customers
   whatsapp_owner: true,     // WhatsApp alerts sent to the owner
   whatsapp_copy: true,      // copy of each customer message to whatsapp_copy_phone
+  whatsapp_number_check: true, // verify a number has WhatsApp before sending
+  weekly_report: true,      // weekly summary to managers
+  low_survey_alert: true,   // alert managers on a low survey rating
+  invoice_reminder: true,   // daily reminder of invoice requests still open
+  customer_history: true,   // log documents/surveys sent per customer
   whatsapp_survey: true,    // survey link sent to customers the day after their invoice
   email_manager: true,      // new-invoice-request email to the manager
 };
@@ -14,6 +19,16 @@ const TEXT_DEFAULTS = {
   whatsapp_copy_phone: '',  // international format, e.g. 972529070000; '' = no copies
   owner_whatsapp_phone: '', // owner alerts go here; '' = fall back to OWNER_WHATSAPP_PHONE env var
   manager_email: '',        // new-request emails go here; '' = fall back to ADMIN_EMAIL env var
+};
+
+// Whole-number settings: [default, min, max]. Hours are 0-23 Israel time; day is 0 (Sun) - 6 (Sat).
+const NUMBER_SETTINGS = {
+  weekly_report_day: [4, 0, 6],
+  weekly_report_hour: [20, 0, 23],
+  low_survey_max_stars: [3, 1, 5],
+  invoice_reminder_hour: [9, 0, 23],
+  invoice_reminder_stale_hours: [48, 1, 720],
+  survey_delay_hours: [24, 1, 720],
 };
 
 let tableReady;
@@ -30,9 +45,15 @@ async function getSettings() {
   await ensureTable(db);
   const res = await db.execute('SELECT key, value FROM settings');
   const out = { ...DEFAULTS, ...TEXT_DEFAULTS };
+  for (const [k, [def]] of Object.entries(NUMBER_SETTINGS)) out[k] = def;
   for (const r of res.rows) {
     if (r.key in DEFAULTS) out[r.key] = r.value === '1';
     else if (r.key in TEXT_DEFAULTS) out[r.key] = String(r.value);
+    else if (r.key in NUMBER_SETTINGS) {
+      const [, min, max] = NUMBER_SETTINGS[r.key];
+      const n = Number(r.value);
+      if (Number.isInteger(n) && n >= min && n <= max) out[r.key] = n;
+    }
   }
   return out;
 }
@@ -68,6 +89,7 @@ async function setSetting(key, value) {
   let stored;
   if (key in DEFAULTS) stored = value ? '1' : '0';
   else if (key in TEXT_DEFAULTS) stored = String(value);
+  else if (key in NUMBER_SETTINGS) stored = String(value);
   else throw new Error('Unknown setting');
   const db = getDb();
   await ensureTable(db);
@@ -77,4 +99,4 @@ async function setSetting(key, value) {
   });
 }
 
-module.exports = { DEFAULTS, TEXT_DEFAULTS, getSettings, isEnabled, setSetting, getManagerEmail };
+module.exports = { NUMBER_SETTINGS, DEFAULTS, TEXT_DEFAULTS, getSettings, isEnabled, setSetting, getManagerEmail };

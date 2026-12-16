@@ -20,3 +20,10 @@
 
 [functions."send-survey-requests"]
   schedule = "@hourly"
+
+# Hourly; each function checks the Israel clock against the admin settings (day/hour).
+[functions."weekly-report"]
+  schedule = "@hourly"
+
+[functions."open-invoice-reminders"]
+  schedule = "@hourly"

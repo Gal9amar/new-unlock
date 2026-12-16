@@ -113,3 +113,18 @@ CREATE TABLE IF NOT EXISTS survey_requests (
   sent_at  TEXT,
   skipped  INTEGER DEFAULT 0
 );
+
+-- Documents WhatsApped to customers (customer history), once-per-period job guards.
+CREATE TABLE IF NOT EXISTS doc_sends (
+  id         TEXT PRIMARY KEY,
+  phone      TEXT NOT NULL,
+  name       TEXT,
+  doc_label  TEXT,
+  url        TEXT,
+  sent_as    TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS job_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

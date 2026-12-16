@@ -715,6 +715,40 @@
 
   let allInvoices = [];
 
+  async function showCustomerHistory(idx) {
+    const inv = allInvoices[idx];
+    if (!inv) return;
+    const old = document.getElementById('historyOverlay');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'historyOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+    ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+    ov.innerHTML = `<div style="background:#0f1f3a;color:#fff;border:1px solid #d4a853;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:1.25rem;direction:rtl;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
+        <strong style="color:#d4a853;font-size:1.1rem;">היסטוריית ${esc(inv.name) || 'לקוח'}</strong>
+        <button class="btn btn-sm" onclick="document.getElementById('historyOverlay').remove()">✕</button>
+      </div>
+      <div id="historyBody">טוען...</div></div>`;
+    document.body.appendChild(ov);
+    const body = document.getElementById('historyBody');
+    try {
+      const res = await fetch(`/.netlify/functions/admin-customer-history?phone=${encodeURIComponent(inv.phone || '')}&name=${encodeURIComponent(inv.name || '')}`, { headers: await authHeader() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.status);
+      const icon = { invoice_request: '🧾', survey: '⭐', doc_sent: '📤', survey_sent: '📨' };
+      body.innerHTML = data.events.length ? data.events.map(ev => `
+        <div style="border-top:1px solid rgba(255,255,255,.12);padding:.6rem 0;">
+          <div style="font-size:.8rem;opacity:.7;">${esc((ev.at || '').slice(0, 16).replace('T', ' '))}</div>
+          <div>${icon[ev.type] || '•'} <strong>${esc(ev.title)}</strong></div>
+          ${ev.details ? `<div style="font-size:.9rem;opacity:.85;">${esc(ev.details)}</div>` : ''}
+          ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener" style="color:#d4a853;font-size:.85rem;">פתח מסמך</a>` : ''}
+        </div>`).join('') : '<p class="empty-state">אין היסטוריה ללקוח הזה</p>';
+    } catch (e) {
+      body.textContent = 'שגיאה בטעינה: ' + e.message;
+    }
+  }
+
   async function loadInvoices() {
     document.getElementById('invoicesContainer').innerHTML = '<p class="empty-state">טוען...</p>';
     try {
@@ -760,6 +794,7 @@
                         ${inv.midrag_name ? `<span class="ac-label">מידרג</span><span>${esc(inv.midrag_name)}</span>` : ''}
                         ${inv.message ? `<span class="ac-label">שירות</span><span>${esc(inv.message)}</span>` : ''}
                       </div>
+                      <button class="btn btn-gold btn-sm" onclick="event.stopPropagation();showCustomerHistory(${idx})">📋 היסטוריית לקוח</button>
                       <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteRecord('invoice','${safeId(inv.id)}','${safeName(inv.name)}')">🗑️ מחק</button>
                     </div>
                   </td>
@@ -793,6 +828,7 @@
                   <button class="inv-status-btn ${!inv.invoice_issued ? 'active no' : ''}" onclick="setInvoiceStatus('${safeId(inv.id)}',false,this,${idx})">לא</button>
                 </div>
               </div>
+              <button class="btn btn-gold btn-sm" style="margin-top:0.75rem" onclick="showCustomerHistory(${idx})">📋 היסטוריית לקוח</button>
               <button class="btn btn-danger btn-sm" style="margin-top:0.75rem" onclick="deleteRecord('invoice','${safeId(inv.id)}','${safeName(inv.name)}')">🗑️ מחק</button>
             </div>`).join('')}
         </div>
@@ -964,6 +1000,11 @@
   const SETTING_ROWS = [
     { key: 'whatsapp_customers', title: 'הודעות וואטסאפ ללקוחות', desc: 'אישור שהלקוח מקבל אחרי מילוי טופס, והעתק חשבונית או הצעת מחיר. כשכבוי, ההעתק נשלח אליך בלבד כדי שתעביר ידנית.' },
     { key: 'whatsapp_owner', title: 'הודעות וואטסאפ למנהל', desc: 'הודעה אליך על בקשת חשבונית חדשה (כולל אם הגיע דרך מידרג) ועל חשבונית שהופקה.' },
+    { key: 'whatsapp_number_check', title: 'בדיקת מספר לפני שליחה', desc: 'לפני שליחת מסמך ללקוח בודקים שהמספר רשום בוואטסאפ. אם לא, מקבלים התראה ואפשר להשיב עם מספר אחר.' },
+    { key: 'weekly_report', title: 'דוח שבועי למנהלים', desc: 'סיכום שבועי בוואטסאפ: כמות בקשות חשבונית, הכנסה מחשבוניות שהופקו, ודירוג ממוצע (אם יש). היום והשעה בהגדרות למטה.' },
+    { key: 'low_survey_alert', title: 'התראה על סקר נמוך', desc: 'הודעה מיידית למנהלים כשלקוח נותן דירוג נמוך (הסף בהגדרות למטה), עם הפרטים והטלפון לחזרה אליו.' },
+    { key: 'invoice_reminder', title: 'תזכורת חשבונית פתוחה', desc: 'פעם ביום, הודעה למנהלים עם בקשות חשבונית שעדיין לא סומנו כהופקו. לא נשלח כשאין כאלה.' },
+    { key: 'customer_history', title: 'היסטוריית לקוח', desc: 'שומר אילו מסמכים נשלחו ללקוח בוואטסאפ. ההיסטוריה מוצגת בכפתור "היסטוריית לקוח" בעמוד החשבוניות.' },
     { key: 'whatsapp_survey', title: 'סקר שביעות רצון ללקוחות', desc: 'כ-24 שעות אחרי שחשבונית נשלחה ללקוח בוואטסאפ, נשלח לו קישור לסקר (בין 9:00 ל-20:00, פעם אחת ל-60 יום למספר).' },
     { key: 'email_manager', title: 'מייל למנהל', desc: 'מייל אליך על בקשת חשבונית חדשה, עם כפתור אישור הפקה. כשכבוי, ההודעה מגיעה רק בוואטסאפ ובעמוד החשבוניות.' },
     { key: 'whatsapp_copy', title: 'קבלת העתק הודעה ללקוח', desc: 'כל הודעה או קובץ שנשלחים ללקוח נשלחים גם אליך, למספר שמופיע למטה.' },
@@ -1040,6 +1081,15 @@
     }
   }
 
+  const NUMBER_ROWS = [
+    { key: 'weekly_report_day', title: 'דוח שבועי: יום בשבוע', desc: '0 = ראשון ... 4 = חמישי ... 6 = שבת', min: 0, max: 6 },
+    { key: 'weekly_report_hour', title: 'דוח שבועי: שעה', desc: 'שעה שלמה בשעון ישראל (0-23)', min: 0, max: 23 },
+    { key: 'low_survey_max_stars', title: 'סקר נמוך: עד כמה כוכבים להתריע', desc: 'דירוג שווה או נמוך מהערך הזה מפעיל התראה (1-5)', min: 1, max: 5 },
+    { key: 'invoice_reminder_hour', title: 'תזכורת חשבונית: שעה ביום', desc: 'שעה שלמה בשעון ישראל (0-23)', min: 0, max: 23 },
+    { key: 'invoice_reminder_stale_hours', title: 'תזכורת חשבונית: אחרי כמה שעות', desc: 'בקשה שלא הופקה אחרי מספר השעות הזה נכנסת לתזכורת', min: 1, max: 720 },
+    { key: 'survey_delay_hours', title: 'סקר ללקוח: עיכוב בשעות', desc: 'כמה שעות אחרי שליחת החשבונית נשלח קישור לסקר', min: 1, max: 720 },
+  ];
+
   function renderSettings(values) {
     document.getElementById('settingsContainer').innerHTML = SETTING_ROWS.map(r => `
       <div class="setting-row">
@@ -1051,6 +1101,16 @@
           <input type="checkbox" ${values[r.key] ? 'checked' : ''} onchange="saveSetting('${r.key}', this)"/>
           <span class="switch-slider"></span>
         </label>
+      </div>`).join('') + NUMBER_ROWS.map(r => `
+      <div class="setting-row">
+        <div class="setting-text">
+          <div class="setting-title">${r.title}</div>
+          <div class="setting-desc">${r.desc}</div>
+        </div>
+        <div class="setting-input">
+          <input type="number" id="num_${r.key}" min="${r.min}" max="${r.max}" step="1" dir="ltr" style="width:90px" value="${values[r.key] != null ? values[r.key] : ''}"/>
+          <button class="btn btn-gold" id="numBtn_${r.key}" onclick="saveTextSetting('${r.key}', 'num_${r.key}', 'numBtn_${r.key}')">שמור</button>
+        </div>
       </div>`).join('') + `
       <div class="setting-row">
         <div class="setting-text">
@@ -1094,6 +1154,8 @@
             <button class="btn btn-gold" id="testPhoneBtn" onclick="sendTestWhatsapp()">שלח בדיקה</button>
             <button class="btn btn-gold" id="testOwnerBtn" onclick="sendTestWhatsapp(true)">בדוק הודעה למנהל</button>
             <button class="btn btn-gold" id="testNoMatchBtn" onclick="sendTestWhatsapp('nomatch')">בדוק "לא נמצא טלפון"</button>
+            <button class="btn btn-gold" id="testReportBtn" onclick="sendTestWhatsapp('report')">שלח דוח שבועי עכשיו</button>
+            <button class="btn btn-gold" id="testReminderBtn" onclick="sendTestWhatsapp('reminder')">שלח תזכורת חשבוניות עכשיו</button>
           </div>
         </div>
       </div>`;
@@ -1102,7 +1164,8 @@
   async function sendTestWhatsapp(toOwner) {
     const input = document.getElementById('testPhoneInput');
     const noMatch = toOwner === 'nomatch';
-    const btn = document.getElementById(noMatch ? 'testNoMatchBtn' : toOwner ? 'testOwnerBtn' : 'testPhoneBtn');
+    const managerMsg = toOwner === 'report' || toOwner === 'reminder';
+    const btn = document.getElementById(noMatch ? 'testNoMatchBtn' : toOwner === 'report' ? 'testReportBtn' : toOwner === 'reminder' ? 'testReminderBtn' : toOwner ? 'testOwnerBtn' : 'testPhoneBtn');
     const label = btn.textContent;
     if (!toOwner && !input.value.trim()) { input.focus(); return; }
     btn.disabled = true;
@@ -1111,10 +1174,10 @@
       const res = await fetch('/.netlify/functions/admin-test-whatsapp', {
         method: 'POST',
         headers: await authHeader(),
-        body: JSON.stringify(noMatch ? { target: 'nomatch' } : toOwner ? { target: 'owner' } : { phone: input.value })
+        body: JSON.stringify(managerMsg ? { target: toOwner } : noMatch ? { target: 'nomatch' } : toOwner ? { target: 'owner' } : { phone: input.value })
       });
       const data = await res.json().catch(() => ({}));
-      alert(res.ok && noMatch ? '✅ נשלחה אליך הודעת "לא נמצא טלפון" למספר ' + (data.to || '') + '. השב (Reply) להודעה עם מספר טלפון כדי לבדוק שהמסמך נשלח.' : res.ok ? (toOwner ? '✅ התראת המנהל נשלחה למספר ' + (data.to || '') + (data.id ? ' (מזהה הודעה: ' + data.id + ')' : '') + '. אם לא הגיעה, חפש את המזהה ביומן ההודעות בקונסולה של Green API.' : '✅ הודעת הבדיקה נשלחה. בדוק את הוואטסאפ במספר שהוזן.') : '❌ השליחה נכשלה: ' + (data.error || res.status));
+      alert(res.ok && managerMsg ? '✅ ההודעה נשלחה למנהלים (המספר הראשי ' + (data.to || '') + ')' : res.ok && noMatch ? '✅ נשלחה אליך הודעת "לא נמצא טלפון" למספר ' + (data.to || '') + '. השב (Reply) להודעה עם מספר טלפון כדי לבדוק שהמסמך נשלח.' : res.ok ? (toOwner ? '✅ התראת המנהל נשלחה למספר ' + (data.to || '') + (data.id ? ' (מזהה הודעה: ' + data.id + ')' : '') + '. אם לא הגיעה, חפש את המזהה ביומן ההודעות בקונסולה של Green API.' : '✅ הודעת הבדיקה נשלחה. בדוק את הוואטסאפ במספר שהוזן.') : '❌ השליחה נכשלה: ' + (data.error || res.status));
     } catch (e) {
       alert('❌ השליחה נכשלה: ' + e.message);
     }

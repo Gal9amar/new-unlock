@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 const { getDb } = require('./db');
+const { getSettings } = require('./settings');
 
 // Customers who got their invoice by WhatsApp are sent the survey link about a
 // day later (see send-survey-requests). One survey per phone per SURVEY_GAP_DAYS.
-const DELAY_HOURS = 24;
 const SURVEY_GAP_DAYS = 60;
 
 let tableReady;
@@ -22,11 +22,12 @@ function ensureTable(db) {
 }
 
 async function scheduleSurvey({ name, phone }) {
+  const delayHours = (await getSettings()).survey_delay_hours;
   const db = getDb();
   await ensureTable(db);
   await db.execute({
     sql: 'INSERT INTO survey_requests (id, name, phone, send_at) VALUES (?, ?, ?, ?)',
-    args: [crypto.randomUUID(), name, phone, new Date(Date.now() + DELAY_HOURS * 3600000).toISOString()],
+    args: [crypto.randomUUID(), name, phone, new Date(Date.now() + delayHours * 3600000).toISOString()],
   });
 }
 
