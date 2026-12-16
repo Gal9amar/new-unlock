@@ -17,3 +17,6 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "SAMEORIGIN"
     Cache-Control = "no-cache, no-store, must-revalidate"
+
+[functions."send-survey-requests"]
+  schedule = "@hourly"

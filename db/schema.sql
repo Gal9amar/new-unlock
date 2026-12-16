@@ -103,3 +103,13 @@ CREATE TABLE IF NOT EXISTS pending_doc_sends (
   created_at   TEXT NOT NULL,
   sent_at      TEXT
 );
+
+-- Survey link sent ~24h after an invoice was WhatsApped (send-survey-requests, hourly).
+CREATE TABLE IF NOT EXISTS survey_requests (
+  id       TEXT PRIMARY KEY,
+  name     TEXT NOT NULL,
+  phone    TEXT NOT NULL,
+  send_at  TEXT NOT NULL,
+  sent_at  TEXT,
+  skipped  INTEGER DEFAULT 0
+);

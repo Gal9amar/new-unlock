@@ -1,4 +1,5 @@
-const { notifyCustomerWhatsapp, notifyCustomerWhatsappFile, notifyOwnerWhatsapp } = require('./whatsapp');
+const { notifyCustomerWhatsapp, notifyCustomerWhatsappFile, notifyOwnerWhatsapp, toWhatsappPhone } = require('./whatsapp');
+const { scheduleSurvey } = require('./survey-requests');
 const { addPending, setOwnerMessageId } = require('./pending-docs');
 
 // EZcount's "copy" link 302-redirects to the PDF itself. Returns the final PDF
@@ -17,8 +18,9 @@ async function resolvePdfUrl(url) {
 }
 
 // Sends an invoice/receipt to a customer's WhatsApp (PDF attached when possible,
-// otherwise the link). `phone` is any Israeli format. Returns 'file' | 'link'.
-async function sendDocToCustomer({ phone, name, docLabel, url }) {
+// otherwise the link). `phone` is any Israeli format. Returns 'file' | 'link' | 'failed'.
+// A survey request is queued for the next day unless opts.survey is false.
+async function sendDocToCustomer({ phone, name, docLabel, url }, opts = {}) {
   const text = [
     `שלום ${name} 😊`,
     '',
@@ -31,20 +33,23 @@ async function sendDocToCustomer({ phone, name, docLabel, url }) {
 
   const pdfUrl = await resolvePdfUrl(url);
   const fileSent = pdfUrl && await notifyCustomerWhatsappFile(phone, pdfUrl, `${docLabel}.pdf`, text, { label: name });
-  if (fileSent) return 'file';
   // Couldn't attach the PDF: send the link instead so the customer still gets the document.
-  await notifyCustomerWhatsapp(phone, text.replace('מצורפת.', 'להורדה:\n' + url), { label: name });
-  return 'link';
+  const sent = fileSent || await notifyCustomerWhatsapp(phone, text.replace('מצורפת.', 'להורדה:\n' + url), { label: name });
+  if (!sent) return 'failed';
+  if (opts.survey !== false) {
+    try { await scheduleSurvey({ name, phone: toWhatsappPhone(phone) }); } catch (e) { console.error('survey schedule failed:', e.message); }
+  }
+  return fileSent ? 'file' : 'link';
 }
 
 // No matching phone: tells the owner, and remembers the document so a reply to
 // that message with a phone number sends it (see whatsapp-webhook).
 // Returns the notifyOwnerWhatsapp result.
-async function alertNoPhoneMatch({ name, docLabel, url }, prefix = '') {
+async function alertNoPhoneMatch({ name, docLabel, url }, prefix = '', reason = 'לא נמצא טלפון תואם לפי שם.') {
   const pendingId = await addPending({ name, docLabel, url });
   const r = await notifyOwnerWhatsapp([
     `${prefix}⚠️ ${docLabel} עבור ${name} לא נשלחה ללקוח אוטומטית`,
-    'לא נמצא טלפון תואם לפי שם.',
+    reason,
     '',
     '↩️ להשיב להודעה זו עם מספר טלפון (למשל 050-1234567) והמסמך יישלח ללקוח.',
     '',
@@ -55,4 +60,6 @@ async function alertNoPhoneMatch({ name, docLabel, url }, prefix = '') {
   return r;
 }
 
-module.exports = { sendDocToCustomer, alertNoPhoneMatch };
+const TEST_NAME = 'לקוח בדיקה'; // admin test customer: never gets a survey
+
+module.exports = { sendDocToCustomer, alertNoPhoneMatch, TEST_NAME };

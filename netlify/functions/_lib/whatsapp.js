@@ -42,6 +42,27 @@ async function sendWhatsappDetailed(chatPhone, text) {
   }
 }
 
+// Whether a number has WhatsApp (Green API checkWhatsapp). true / false, or null when
+// the check itself couldn't run (no config, API down) so callers can still try sending.
+async function isOnWhatsapp(chatPhone) {
+  const url = apiUrl('checkWhatsapp');
+  if (!url || !chatPhone) return null;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ phoneNumber: Number(chatPhone) }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    return typeof data.existsWhatsapp === 'boolean' ? data.existsWhatsapp : null;
+  } catch (e) {
+    console.error('WhatsApp check failed:', e.message);
+    return null;
+  }
+}
+
 // Returns true only if Green API accepted the message.
 async function sendWhatsapp(chatPhone, text) {
   return (await sendWhatsappDetailed(chatPhone, text)).ok;
@@ -174,16 +195,17 @@ function copyHeader(customerPhone, label) {
 // opts.label names the customer in the copy's header.
 async function notifyCustomerWhatsapp(rawPhone, text, opts = {}) {
   const phone = toWhatsappPhone(rawPhone);
-  if (!phone || !(await isEnabled('whatsapp_customers'))) return;
+  if (!phone || !(await isEnabled('whatsapp_customers'))) return false;
   const sent = opts.button
     ? (await sendWhatsappWithButton(phone, text, opts.button)).ok
     : await sendWhatsapp(phone, text);
-  if (!sent) return;
+  if (!sent) return false;
   if (opts.contactCard) await sendWhatsappContact(phone, opts.contactCard);
-  if (opts.copy === false) return;
+  if (opts.copy === false) return true;
   for (const copyTo of await getCopyPhones(phone)) {
     await sendWhatsapp(copyTo, `${copyHeader(phone, opts.label)}\n\n${text}`);
   }
+  return true;
 }
 
 // Sends a file to a customer. Returns true only if Green API accepted it, so the
@@ -201,4 +223,4 @@ async function notifyCustomerWhatsappFile(rawPhone, fileUrl, fileName, caption, 
   return true;
 }
 
-module.exports = { sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };
+module.exports = { isOnWhatsapp, sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };

@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { getDb } = require('./_lib/db');
 const { isEnabled } = require('./_lib/settings');
 const { json, str } = require('./_lib/http');
-const { notifyOwnerWhatsapp, toWhatsappPhone } = require('./_lib/whatsapp');
+const { notifyOwnerWhatsapp, toWhatsappPhone, isOnWhatsapp } = require('./_lib/whatsapp');
 const { sendDocToCustomer, alertNoPhoneMatch } = require('./_lib/send-doc');
 
 // Called by a Google Apps Script running in the owner's Gmail (not by a browser),
@@ -78,7 +78,16 @@ exports.handler = async (event) => {
     const phones = await findCustomerPhones(name);
 
     if (phones.length) {
+      const local = '0' + phones[0].slice(3);
+      if ((await isOnWhatsapp(phones[0])) === false) {
+        await alertNoPhoneMatch({ name, docLabel, url }, '', `המספר שנמצא ללקוח (${local}) לא רשום בוואטסאפ.`);
+        return json(200, { ok: true, sent: 'owner' });
+      }
       const as = await sendDocToCustomer({ phone: phones[0], name, docLabel, url });
+      if (as === 'failed') {
+        await alertNoPhoneMatch({ name, docLabel, url }, '', `השליחה למספר ${local} נכשלה.`);
+        return json(200, { ok: true, sent: 'owner' });
+      }
       return json(200, { ok: true, sent: 'customer', as });
     }
 

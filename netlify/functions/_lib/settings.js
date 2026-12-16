@@ -7,6 +7,7 @@ const DEFAULTS = {
   whatsapp_customers: true, // WhatsApp messages sent to customers
   whatsapp_owner: true,     // WhatsApp alerts sent to the owner
   whatsapp_copy: true,      // copy of each customer message to whatsapp_copy_phone
+  whatsapp_survey: true,    // survey link sent to customers the day after their invoice
   email_manager: true,      // new-invoice-request email to the manager
 };
 const TEXT_DEFAULTS = {

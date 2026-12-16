@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { json } = require('./_lib/http');
-const { notifyOwnerWhatsapp, toWhatsappPhone } = require('./_lib/whatsapp');
-const { sendDocToCustomer } = require('./_lib/send-doc');
+const { notifyOwnerWhatsapp, toWhatsappPhone, isOnWhatsapp } = require('./_lib/whatsapp');
+const { sendDocToCustomer, TEST_NAME } = require('./_lib/send-doc');
 const { getSettings, isEnabled } = require('./_lib/settings');
 const { findByOwnerMessage, findOnlyOpen, claim, release } = require('./_lib/pending-docs');
 
@@ -70,14 +70,26 @@ exports.handler = async (event) => {
       return ignore('customers-disabled');
     }
 
+    const local = '0' + phone.slice(3);
+    if ((await isOnWhatsapp(phone)) === false) {
+      await notifyOwnerWhatsapp(`❌ המספר ${local} לא רשום בוואטסאפ. השב שוב להודעה המקורית עם מספר אחר.`);
+      return ignore('not-on-whatsapp');
+    }
+
     if (!(await claim(pending.id))) return ignore('already-claimed');
+    let as;
     try {
-      await sendDocToCustomer({ phone, name: pending.name, docLabel: pending.doc_label, url: pending.url });
+      as = await sendDocToCustomer({ phone, name: pending.name, docLabel: pending.doc_label, url: pending.url }, { survey: pending.name !== TEST_NAME });
     } catch (e) {
       await release(pending.id);
       throw e;
     }
-    await notifyOwnerWhatsapp(`✅ ${pending.doc_label} עבור ${pending.name} נשלחה ל-0${phone.slice(3)}`);
+    if (as === 'failed') {
+      await release(pending.id);
+      await notifyOwnerWhatsapp(`❌ השליחה ל-${local} נכשלה. אפשר להשיב שוב עם אותו מספר או מספר אחר.`);
+      return ignore('send-failed');
+    }
+    await notifyOwnerWhatsapp(`✅ ${pending.doc_label} עבור ${pending.name} נשלחה ל-${local}`);
     return json(200, { ok: true, sent: true });
   } catch (e) {
     console.error('whatsapp-webhook failed:', e.message);
