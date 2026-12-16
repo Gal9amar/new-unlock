@@ -64,6 +64,34 @@ async function isOnWhatsapp(chatPhone) {
   }
 }
 
+// Last `count` messages of the chat with a number (Green API getChatHistory), oldest
+// first. Returns {ok, messages} or {ok:false, error}. Only what the linked WhatsApp
+// instance has seen/stored is available, so older conversations may be missing.
+async function getChatHistory(chatPhone, count = 30) {
+  const url = apiUrl('getChatHistory');
+  if (!url || !chatPhone) return { ok: false, error: 'חסרים משתני GREEN_API ב-Netlify' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ chatId: `${chatPhone}@c.us`, count }),
+    });
+    if (!res.ok) return { ok: false, error: `Green API דחה את הבקשה (${res.status})` };
+    const data = await res.json().catch(() => []);
+    const messages = (Array.isArray(data) ? data : []).map((m) => ({
+      direction: m.type === 'outgoing' ? 'out' : 'in',
+      at: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : '',
+      kind: m.typeMessage || 'textMessage',
+      text: m.textMessage || m.caption || '',
+      file: m.fileName || '',
+    })).sort((a, b) => (a.at < b.at ? -1 : 1));
+    return { ok: true, messages };
+  } catch (e) {
+    return { ok: false, error: `אין חיבור ל-Green API: ${e.message}` };
+  }
+}
+
 // Returns true only if Green API accepted the message.
 async function sendWhatsapp(chatPhone, text) {
   return (await sendWhatsappDetailed(chatPhone, text)).ok;
@@ -236,4 +264,4 @@ async function notifyCustomerWhatsappFile(rawPhone, fileUrl, fileName, caption, 
   return true;
 }
 
-module.exports = { notifyManagersWhatsapp, isOnWhatsapp, sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };
+module.exports = { getChatHistory, notifyManagersWhatsapp, isOnWhatsapp, sendWhatsappDetailed, sendWhatsappWithButton, sendWhatsappContact, notifyOwnerWhatsapp, notifyCustomerWhatsapp, notifyCustomerWhatsappFile, toWhatsappPhone };

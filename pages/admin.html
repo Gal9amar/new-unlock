@@ -715,6 +715,32 @@
 
   let allInvoices = [];
 
+  // Live WhatsApp conversation (last 40 messages) appended below the timeline.
+  async function loadChat(inv, container) {
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-top:1rem;border-top:2px solid #d4a853;padding-top:.75rem;';
+    box.innerHTML = '<strong style="color:#d4a853;">💬 שיחת וואטסאפ</strong><div class="chat-body" style="margin-top:.5rem;opacity:.7;">טוען...</div>';
+    container.after(box);
+    const out = box.querySelector('.chat-body');
+    try {
+      const res = await fetch(`/.netlify/functions/admin-customer-history?chat=1&phone=${encodeURIComponent(inv.phone || '')}`, { headers: await authHeader() });
+      const d = await res.json();
+      if (d.disabled) { box.remove(); return; }
+      if (!d.ok) { out.textContent = d.error || 'לא ניתן לטעון את השיחה'; return; }
+      if (!d.messages.length) { out.textContent = 'אין הודעות בשיחה (ייתכן שהשיחה קדמה לחיבור Green API)'; return; }
+      out.style.opacity = '1';
+      out.innerHTML = d.messages.map(m => `
+        <div style="display:flex;justify-content:${m.direction === 'out' ? 'flex-start' : 'flex-end'};margin:.3rem 0;">
+          <div style="max-width:80%;padding:.45rem .7rem;border-radius:10px;background:${m.direction === 'out' ? '#1a365d' : '#2b3a2f'};">
+            <div style="white-space:pre-wrap;word-break:break-word;">${esc(m.text) || (m.file ? '📎 ' + esc(m.file) : '<i>[' + esc(m.kind) + ']</i>')}</div>
+            <div style="font-size:.7rem;opacity:.6;margin-top:.2rem;">${m.direction === 'out' ? 'אנחנו' : 'הלקוח'} · ${esc((m.at || '').slice(0, 16).replace('T', ' '))}</div>
+          </div>
+        </div>`).join('');
+    } catch (e) {
+      out.textContent = 'שגיאה בטעינת השיחה: ' + e.message;
+    }
+  }
+
   async function showCustomerHistory(idx) {
     const inv = allInvoices[idx];
     if (!inv) return;
@@ -737,6 +763,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || res.status);
       const icon = { invoice_request: '🧾', survey: '⭐', doc_sent: '📤', survey_sent: '📨' };
+      loadChat(inv, body);
       body.innerHTML = data.events.length ? data.events.map(ev => `
         <div style="border-top:1px solid rgba(255,255,255,.12);padding:.6rem 0;">
           <div style="font-size:.8rem;opacity:.7;">${esc((ev.at || '').slice(0, 16).replace('T', ' '))}</div>
@@ -1004,6 +1031,7 @@
     { key: 'weekly_report', title: 'דוח שבועי למנהלים', desc: 'סיכום שבועי בוואטסאפ: כמות בקשות חשבונית, הכנסה מחשבוניות שהופקו, ודירוג ממוצע (אם יש). היום והשעה בהגדרות למטה.' },
     { key: 'low_survey_alert', title: 'התראה על סקר נמוך', desc: 'הודעה מיידית למנהלים כשלקוח נותן דירוג נמוך (הסף בהגדרות למטה), עם הפרטים והטלפון לחזרה אליו.' },
     { key: 'invoice_reminder', title: 'תזכורת חשבונית פתוחה', desc: 'פעם ביום, הודעה למנהלים עם בקשות חשבונית שעדיין לא סומנו כהופקו. לא נשלח כשאין כאלה.' },
+    { key: 'customer_chat_view', title: 'שיחת וואטסאפ בהיסטוריית לקוח', desc: 'מציג בחלון ההיסטוריה את ההודעות האחרונות עם הלקוח (נמשכות מ-Green API בזמן אמת, לא נשמרות במערכת).' },
     { key: 'customer_history', title: 'היסטוריית לקוח', desc: 'שומר אילו מסמכים נשלחו ללקוח בוואטסאפ. ההיסטוריה מוצגת בכפתור "היסטוריית לקוח" בעמוד החשבוניות.' },
     { key: 'whatsapp_survey', title: 'סקר שביעות רצון ללקוחות', desc: 'כ-24 שעות אחרי שחשבונית נשלחה ללקוח בוואטסאפ, נשלח לו קישור לסקר (בין 9:00 ל-20:00, פעם אחת ל-60 יום למספר).' },
     { key: 'email_manager', title: 'מייל למנהל', desc: 'מייל אליך על בקשת חשבונית חדשה, עם כפתור אישור הפקה. כשכבוי, ההודעה מגיעה רק בוואטסאפ ובעמוד החשבוניות.' },
