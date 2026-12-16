@@ -1092,6 +1092,7 @@
           <div class="setting-input-buttons">
             <button class="btn btn-gold" id="testPhoneBtn" onclick="sendTestWhatsapp()">שלח בדיקה</button>
             <button class="btn btn-gold" id="testOwnerBtn" onclick="sendTestWhatsapp(true)">בדוק הודעה למנהל</button>
+            <button class="btn btn-gold" id="testNoMatchBtn" onclick="sendTestWhatsapp('nomatch')">בדוק "לא נמצא טלפון"</button>
           </div>
         </div>
       </div>`;
@@ -1099,7 +1100,8 @@
 
   async function sendTestWhatsapp(toOwner) {
     const input = document.getElementById('testPhoneInput');
-    const btn = document.getElementById(toOwner ? 'testOwnerBtn' : 'testPhoneBtn');
+    const noMatch = toOwner === 'nomatch';
+    const btn = document.getElementById(noMatch ? 'testNoMatchBtn' : toOwner ? 'testOwnerBtn' : 'testPhoneBtn');
     const label = btn.textContent;
     if (!toOwner && !input.value.trim()) { input.focus(); return; }
     btn.disabled = true;
@@ -1108,10 +1110,10 @@
       const res = await fetch('/.netlify/functions/admin-test-whatsapp', {
         method: 'POST',
         headers: await authHeader(),
-        body: JSON.stringify(toOwner ? { target: 'owner' } : { phone: input.value })
+        body: JSON.stringify(noMatch ? { target: 'nomatch' } : toOwner ? { target: 'owner' } : { phone: input.value })
       });
       const data = await res.json().catch(() => ({}));
-      alert(res.ok ? (toOwner ? '✅ התראת המנהל נשלחה למספר ' + (data.to || '') + (data.id ? ' (מזהה הודעה: ' + data.id + ')' : '') + '. אם לא הגיעה, חפש את המזהה ביומן ההודעות בקונסולה של Green API.' : '✅ הודעת הבדיקה נשלחה. בדוק את הוואטסאפ במספר שהוזן.') : '❌ השליחה נכשלה: ' + (data.error || res.status));
+      alert(res.ok && noMatch ? '✅ נשלחה אליך הודעת "לא נמצא טלפון" למספר ' + (data.to || '') + '. השב (Reply) להודעה עם מספר טלפון כדי לבדוק שהמסמך נשלח.' : res.ok ? (toOwner ? '✅ התראת המנהל נשלחה למספר ' + (data.to || '') + (data.id ? ' (מזהה הודעה: ' + data.id + ')' : '') + '. אם לא הגיעה, חפש את המזהה ביומן ההודעות בקונסולה של Green API.' : '✅ הודעת הבדיקה נשלחה. בדוק את הוואטסאפ במספר שהוזן.') : '❌ השליחה נכשלה: ' + (data.error || res.status));
     } catch (e) {
       alert('❌ השליחה נכשלה: ' + e.message);
     }

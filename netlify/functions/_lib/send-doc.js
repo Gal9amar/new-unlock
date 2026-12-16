@@ -1,4 +1,5 @@
-const { notifyCustomerWhatsapp, notifyCustomerWhatsappFile } = require('./whatsapp');
+const { notifyCustomerWhatsapp, notifyCustomerWhatsappFile, notifyOwnerWhatsapp } = require('./whatsapp');
+const { addPending, setOwnerMessageId } = require('./pending-docs');
 
 // EZcount's "copy" link 302-redirects to the PDF itself. Returns the final PDF
 // URL, or '' if the link isn't an EZcount link or doesn't lead to a PDF (the
@@ -36,4 +37,22 @@ async function sendDocToCustomer({ phone, name, docLabel, url }) {
   return 'link';
 }
 
-module.exports = { sendDocToCustomer };
+// No matching phone: tells the owner, and remembers the document so a reply to
+// that message with a phone number sends it (see whatsapp-webhook).
+// Returns the notifyOwnerWhatsapp result.
+async function alertNoPhoneMatch({ name, docLabel, url }, prefix = '') {
+  const pendingId = await addPending({ name, docLabel, url });
+  const r = await notifyOwnerWhatsapp([
+    `${prefix}⚠️ ${docLabel} עבור ${name} לא נשלחה ללקוח אוטומטית`,
+    'לא נמצא טלפון תואם לפי שם.',
+    '',
+    '↩️ להשיב להודעה זו עם מספר טלפון (למשל 050-1234567) והמסמך יישלח ללקוח.',
+    '',
+    'או להעביר ידנית:',
+    url,
+  ].join('\n'));
+  if (r.ok && r.id) await setOwnerMessageId(pendingId, r.id);
+  return r;
+}
+
+module.exports = { sendDocToCustomer, alertNoPhoneMatch };

@@ -3,8 +3,7 @@ const { getDb } = require('./_lib/db');
 const { isEnabled } = require('./_lib/settings');
 const { json, str } = require('./_lib/http');
 const { notifyOwnerWhatsapp, toWhatsappPhone } = require('./_lib/whatsapp');
-const { sendDocToCustomer } = require('./_lib/send-doc');
-const { addPending, setOwnerMessageId } = require('./_lib/pending-docs');
+const { sendDocToCustomer, alertNoPhoneMatch } = require('./_lib/send-doc');
 
 // Called by a Google Apps Script running in the owner's Gmail (not by a browser),
 // each time EZcount/Hyp's "download your document" copy email arrives. The email
@@ -83,19 +82,7 @@ exports.handler = async (event) => {
       return json(200, { ok: true, sent: 'customer', as });
     }
 
-    // No matching phone: tell the owner, and remember the document so a reply to
-    // this message with a phone number sends it (see whatsapp-webhook).
-    const pendingId = await addPending({ name, docLabel, url });
-    const r = await notifyOwnerWhatsapp([
-      `⚠️ ${docLabel} עבור ${name} לא נשלחה ללקוח אוטומטית`,
-      'לא נמצא טלפון תואם לפי שם.',
-      '',
-      '↩️ להשיב להודעה זו עם מספר טלפון (למשל 050-1234567) והמסמך יישלח ללקוח.',
-      '',
-      'או להעביר ידנית:',
-      url,
-    ].join('\n'));
-    if (r.ok && r.id) await setOwnerMessageId(pendingId, r.id);
+    await alertNoPhoneMatch({ name, docLabel, url });
     return json(200, { ok: true, sent: 'owner' });
   } catch (e) {
     return json(500, { error: e.message });
