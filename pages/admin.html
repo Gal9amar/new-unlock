@@ -715,6 +715,16 @@
 
   let allInvoices = [];
 
+  // ISO (UTC) timestamp → Israel local time, e.g. "16/12/2026 10:29".
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  const KIND_LABELS = {
+    interactiveButtons: '🔘 הודעה עם כפתור', contactMessage: '👤 כרטיס איש קשר', imageMessage: '🖼️ תמונה', documentMessage: '📎 מסמך',
+    videoMessage: '🎬 וידאו', audioMessage: '🎤 הודעה קולית', locationMessage: '📍 מיקום', stickerMessage: 'סטיקר', pollMessage: 'סקר',
+  };
+
   // Live WhatsApp conversation (last 40 messages) appended below the timeline.
   async function loadChat(inv, container) {
     const box = document.createElement('div');
@@ -732,8 +742,8 @@
       out.innerHTML = d.messages.map(m => `
         <div style="display:flex;justify-content:${m.direction === 'out' ? 'flex-start' : 'flex-end'};margin:.3rem 0;">
           <div style="max-width:80%;padding:.45rem .7rem;border-radius:10px;background:${m.direction === 'out' ? '#1a365d' : '#2b3a2f'};">
-            <div style="white-space:pre-wrap;word-break:break-word;">${esc(m.text) || (m.file ? '📎 ' + esc(m.file) : '<i>[' + esc(m.kind) + ']</i>')}</div>
-            <div style="font-size:.7rem;opacity:.6;margin-top:.2rem;">${m.direction === 'out' ? 'אנחנו' : 'הלקוח'} · ${esc((m.at || '').slice(0, 16).replace('T', ' '))}</div>
+            <div style="white-space:pre-wrap;word-break:break-word;">${esc(m.text) || (m.file ? '📎 ' + esc(m.file) : '<i>' + esc(KIND_LABELS[m.kind] || m.kind) + '</i>')}</div>
+            <div style="font-size:.7rem;opacity:.6;margin-top:.2rem;">${m.direction === 'out' ? 'אנחנו' : 'הלקוח'} · ${esc(fmtTime(m.at))}</div>
           </div>
         </div>`).join('');
     } catch (e) {
@@ -766,7 +776,7 @@
       loadChat(inv, body);
       body.innerHTML = data.events.length ? data.events.map(ev => `
         <div style="border-top:1px solid rgba(255,255,255,.12);padding:.6rem 0;">
-          <div style="font-size:.8rem;opacity:.7;">${esc((ev.at || '').slice(0, 16).replace('T', ' '))}</div>
+          <div style="font-size:.8rem;opacity:.7;">${esc(fmtTime(ev.at))}</div>
           <div>${icon[ev.type] || '•'} <strong>${esc(ev.title)}</strong></div>
           ${ev.details ? `<div style="font-size:.9rem;opacity:.85;">${esc(ev.details)}</div>` : ''}
           ${ev.url ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener" style="color:#d4a853;font-size:.85rem;">פתח מסמך</a>` : ''}

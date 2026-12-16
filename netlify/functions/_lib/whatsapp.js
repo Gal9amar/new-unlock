@@ -64,6 +64,15 @@ async function isOnWhatsapp(chatPhone) {
   }
 }
 
+// Green API puts the text of different message kinds in different fields; buttons,
+// contact cards and similar carry none of the usual ones, so look in the likely spots.
+function messageText(m) {
+  const nested = m.extendedTextMessage || m.interactiveButtons || m.interactiveButtonsReply || m.buttonsMessage || {};
+  const contact = m.contact || m.contactMessageData || {};
+  return m.textMessage || m.caption || m.text || m.body || nested.text || nested.body || nested.message
+    || (contact.displayName ? `כרטיס איש קשר: ${contact.displayName}` : '');
+}
+
 // Last `count` messages of the chat with a number (Green API getChatHistory), oldest
 // first. Returns {ok, messages} or {ok:false, error}. Only what the linked WhatsApp
 // instance has seen/stored is available, so older conversations may be missing.
@@ -83,7 +92,7 @@ async function getChatHistory(chatPhone, count = 30) {
       direction: m.type === 'outgoing' ? 'out' : 'in',
       at: m.timestamp ? new Date(m.timestamp * 1000).toISOString() : '',
       kind: m.typeMessage || 'textMessage',
-      text: m.textMessage || m.caption || '',
+      text: messageText(m),
       file: m.fileName || '',
     })).sort((a, b) => (a.at < b.at ? -1 : 1));
     return { ok: true, messages };
