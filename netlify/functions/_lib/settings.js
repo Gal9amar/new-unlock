@@ -11,6 +11,7 @@ const DEFAULTS = {
   weekly_report: true,      // weekly summary to managers
   low_survey_alert: true,   // alert managers on a low survey rating
   invoice_reminder: true,   // daily reminder of invoice requests still open
+  drive_archive: true,      // file each invoice PDF in Google Drive (needs DRIVE_ARCHIVE_URL/SECRET)
   customer_chat_view: true, // show the WhatsApp conversation in customer history
   customer_history: true,   // log documents/surveys sent per customer
   whatsapp_survey: true,    // survey link sent to customers the day after their invoice

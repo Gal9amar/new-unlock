@@ -4,6 +4,7 @@ const { isEnabled } = require('./_lib/settings');
 const { json, str } = require('./_lib/http');
 const { notifyOwnerWhatsapp, toWhatsappPhone, isOnWhatsapp } = require('./_lib/whatsapp');
 const { sendDocToCustomer, alertNoPhoneMatch } = require('./_lib/send-doc');
+const { archiveToDrive } = require('./_lib/drive-archive');
 
 // Called by a Google Apps Script running in the owner's Gmail (not by a browser),
 // each time EZcount/Hyp's "download your document" copy email arrives. The email
@@ -63,7 +64,23 @@ exports.handler = async (event) => {
   const url = str(b.url, 2000);
   if (!name || !/^https:\/\/[^\s]+$/.test(url)) return json(400, { error: 'Missing name or https url' });
 
+  // Every document that passes through here is also filed in Drive, whatever happens to
+  // the WhatsApp send. Runs alongside it; a failure is reported to the owner, never blocks.
+  const archiving = archiveToDrive({ name, docType, docNumber, url });
+  let result;
   try {
+    result = await route({ name, docLabel, url });
+  } catch (e) {
+    result = json(500, { error: e.message });
+  }
+  const archived = await archiving;
+  if (archived.ok === false) {
+    await notifyOwnerWhatsapp(`⚠️ ${docLabel} עבור ${name} לא תויק בדרייב: ${archived.error}`);
+  }
+  return result;
+};
+
+async function route({ name, docLabel, url }) {
     // Customer WhatsApp switched off in the admin page: don't message the customer,
     // but still hand the owner the link so the document isn't lost.
     if (!(await isEnabled('whatsapp_customers'))) {
@@ -93,7 +110,4 @@ exports.handler = async (event) => {
 
     await alertNoPhoneMatch({ name, docLabel, url });
     return json(200, { ok: true, sent: 'owner' });
-  } catch (e) {
-    return json(500, { error: e.message });
-  }
-};
+}
