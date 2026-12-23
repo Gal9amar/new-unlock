@@ -7,13 +7,12 @@ const { SITE_URL } = require('./_lib/constants');
 
 // Scheduled hourly; sends once a day at the admin-configured hour (default 09:00
 // Israel): lists invoice requests still not marked issued after the configured hours. Silent when none are open.
-// Requests older than MAX_DAYS are assumed abandoned and left out.
-const MAX_DAYS = 60;
+// Requests older than invoice_reminder_max_days are assumed abandoned and left out.
 const MAX_LISTED = 10;
 
-async function findOpen(staleHours, now = new Date()) {
+async function findOpen(staleHours, maxDays, now = new Date()) {
   const db = getDb();
-  const args = [new Date(now.getTime() - staleHours * 3600000).toISOString(), new Date(now.getTime() - MAX_DAYS * 86400000).toISOString()];
+  const args = [new Date(now.getTime() - staleHours * 3600000).toISOString(), new Date(now.getTime() - maxDays * 86400000).toISOString()];
   const rows = [];
   for (const [table, amount] of [['invoices', 'amount'], ['hilan_invoices', 'total']]) {
     const res = await db.execute({
@@ -46,7 +45,7 @@ exports.handler = async () => {
     const s = await getSettings();
     if (!s.invoice_reminder) return { statusCode: 200, body: 'switched off' };
     if (t.hour !== s.invoice_reminder_hour) return { statusCode: 200, body: 'not reminder time' };
-    const rows = await findOpen(s.invoice_reminder_stale_hours);
+    const rows = await findOpen(s.invoice_reminder_stale_hours, s.invoice_reminder_max_days);
     if (!rows.length) return { statusCode: 200, body: 'none open' };
     if (!(await claimRun('open_invoice_reminder', t.ymd))) return { statusCode: 200, body: 'already sent' };
     await notifyManagersWhatsapp(buildReminder(rows, s.invoice_reminder_stale_hours));

@@ -11,6 +11,7 @@ const DEFAULTS = {
   weekly_report: true,      // weekly summary to managers
   low_survey_alert: true,   // alert managers on a low survey rating
   invoice_reminder: true,   // daily reminder of invoice requests still open
+  auto_mark_issued: true,   // an EZcount copy email marks the matching request as issued
   drive_archive: true,      // file each invoice PDF in Google Drive (needs DRIVE_ARCHIVE_URL/SECRET)
   customer_chat_view: true, // show the WhatsApp conversation in customer history
   customer_history: true,   // log documents/surveys sent per customer
@@ -30,6 +31,7 @@ const NUMBER_SETTINGS = {
   low_survey_max_stars: [3, 1, 5],
   invoice_reminder_hour: [9, 0, 23],
   invoice_reminder_stale_hours: [48, 1, 720],
+  invoice_reminder_max_days: [30, 1, 365], // older open requests are assumed abandoned and not reminded
   survey_delay_hours: [24, 1, 720],
 };
 

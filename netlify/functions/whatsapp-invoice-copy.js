@@ -5,6 +5,7 @@ const { json, str } = require('./_lib/http');
 const { notifyOwnerWhatsapp, toWhatsappPhone, isOnWhatsapp } = require('./_lib/whatsapp');
 const { sendDocToCustomer, alertNoPhoneMatch } = require('./_lib/send-doc');
 const { archiveToDrive } = require('./_lib/drive-archive');
+const { markRequestIssued } = require('./_lib/invoice-status');
 
 // Called by a Google Apps Script running in the owner's Gmail (not by a browser),
 // each time EZcount/Hyp's "download your document" copy email arrives. The email
@@ -67,6 +68,7 @@ exports.handler = async (event) => {
   // Every document that passes through here is also filed in Drive, whatever happens to
   // the WhatsApp send. Runs alongside it; a failure is reported to the owner, never blocks.
   const archiving = archiveToDrive({ name, docType, docNumber, url });
+  await markRequestIssued(name, docType); // issued in EZcount → close the open request here
   let result;
   try {
     result = await route({ name, docLabel, url });
