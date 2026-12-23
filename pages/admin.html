@@ -236,6 +236,10 @@
           <h2>בקשות חשבונית <span class="count-badge" id="invoicesCount">0</span></h2>
           <button class="btn btn-outline" onclick="loadInvoices()">🔄 רענן</button>
         </div>
+        <div class="invoice-filters" style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem;">
+          <input type="search" id="invoiceSearch" placeholder="🔍 חיפוש לפי שם, טלפון, מייל, כתובת או סכום" oninput="renderInvoices()" style="flex:1;min-width:220px;padding:.6rem .8rem;border-radius:10px;border:1px solid rgba(212,168,83,.4);background:rgba(255,255,255,.06);color:inherit;font:inherit;"/>
+          <label style="display:flex;gap:.4rem;align-items:center;white-space:nowrap;cursor:pointer;"><input type="checkbox" id="invoiceOpenOnly" onchange="renderInvoices()"/> רק שלא הופקו</label>
+        </div>
         <div id="invoicesContainer">
           <p class="empty-state">לחץ רענן לטעינה</p>
         </div>
@@ -688,6 +692,7 @@
 
       // שלח מייל ללקוח רק כשמסמנים "כן" ויש מייל
       const inv = allInvoices[idx];
+      if (inv) inv.invoice_issued = issued; // keeps the search / "open only" filter in sync
       if (issued && inv && inv.email) {
         try {
           await fetch(NOTIFY_INVOICE, {
@@ -791,9 +796,28 @@
     try {
       const res = await fetch(ADMIN_INVOICES, { headers: await authHeader() });
       allInvoices = await res.json();
-      document.getElementById('invoicesCount').textContent = allInvoices.length;
-      if (!allInvoices.length) {
-        document.getElementById('invoicesContainer').innerHTML = '<p class="empty-state">אין בקשות עדיין</p>';
+      renderInvoices();
+    } catch(e) {
+      document.getElementById('invoicesContainer').innerHTML = '<p class="empty-state error">שגיאה בטעינה</p>';
+    }
+  }
+
+  // Draws the invoice list filtered by the search box / "open only" checkbox. Each row keeps
+  // its index in allInvoices, which the status and history buttons use.
+  function renderInvoices() {
+    try {
+      const q = (document.getElementById('invoiceSearch').value || '').trim().toLowerCase();
+      const openOnly = document.getElementById('invoiceOpenOnly').checked;
+      const digits = q.replace(/\D/g, '');
+      const visible = allInvoices.map((inv, idx) => ({ inv, idx })).filter(({ inv }) => {
+        if (openOnly && inv.invoice_issued) return false;
+        if (!q) return true;
+        const text = [inv.name, inv.email, inv.service_address, inv.message, inv.midrag_name, inv.amount].join(' ').toLowerCase();
+        return text.includes(q) || (digits.length >= 3 && String(inv.phone || '').replace(/\D/g, '').includes(digits));
+      });
+      document.getElementById('invoicesCount').textContent = (q || openOnly) ? visible.length + ' / ' + allInvoices.length : allInvoices.length;
+      if (!visible.length) {
+        document.getElementById('invoicesContainer').innerHTML = `<p class="empty-state">${allInvoices.length ? 'לא נמצאו בקשות מתאימות' : 'אין בקשות עדיין'}</p>`;
         return;
       }
       const safeId = id => id.replace(/'/g, "\\'");
@@ -805,7 +829,7 @@
               <th>תאריך</th><th>שם</th><th>טלפון</th><th>סכום</th><th>תשלום</th><th>הופקה חשבונית</th><th></th>
             </tr></thead>
             <tbody>
-              ${allInvoices.map((inv, idx) => `
+              ${visible.map(({ inv, idx }) => `
                 <tr class="accordion-row" onclick="toggleAccordion(this)">
                   <td class="td-date">${inv.created_at ? esc(inv.created_at.slice(0,10)) : '—'}</td>
                   <td>${esc(inv.name) || '—'}</td>
@@ -840,7 +864,7 @@
           </table>
         </div>
         <div class="cards-list">
-          ${allInvoices.map((inv, idx) => `
+          ${visible.map(({ inv, idx }) => `
             <div class="data-card">
               <div class="data-card-header">
                 <div>
