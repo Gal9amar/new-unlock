@@ -30,7 +30,7 @@ exports.handler = async (event) => {
     if (b.target === 'report') text = await buildReport();
     else {
       const s = await getSettings();
-      const rows = await findOpen(s.invoice_reminder_stale_hours);
+      const rows = await findOpen(s.invoice_reminder_stale_hours, s.invoice_reminder_max_days);
       text = rows.length ? buildReminder(rows, s.invoice_reminder_stale_hours) : `⏰ אין כרגע בקשות חשבונית שממתינות להפקה מעל ${s.invoice_reminder_stale_hours} שעות 👌`;
     }
     const r = await notifyManagersWhatsapp('[TEST]\n' + text);

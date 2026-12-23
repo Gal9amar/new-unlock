@@ -168,6 +168,7 @@ https://www.midrag.co.il/SpCard/Sp/138646?areaId=7&serviceId=1993&sortByCategory
 - **התראת סקר נמוך** (`low_survey_alert`, `low_survey_max_stars`): נשלחת מ-`save-survey`.
 - **תזכורת חשבונית פתוחה** (`invoice_reminder`, שעה, `invoice_reminder_stale_hours`): `open-invoice-reminders`, פעם ביום, רק כשיש פתוחות.
 - **היסטוריית לקוח** (`customer_history`): מסמכים שנשלחו נשמרים ב-`doc_sends`; כפתור "היסטוריית לקוח" בעמוד החשבוניות (`admin-customer-history`).
+- **סימון אוטומטי "הופקה"** (`auto_mark_issued`): מייל העתק מ-EZcount מסמן את בקשת החשבונית הפתוחה האחרונה של אותו שם כהופקה (לא להצעות/הזמנות), כדי שהתזכורות והדוח יהיו מדויקים. תזכורת מתייחסת רק ל-`invoice_reminder_max_days` ימים אחורה (ברירת מחדל 30).
 - **תיוק בדרייב** (`drive_archive`): `whatsapp-invoice-copy` שולח כל מסמך גם ל-Apps Script web app (רץ כבעל הדרייב) שמתייק ב-"עסק UNLOCK/חשבוניות/שנה/חודש". משתני סביבה: `DRIVE_ARCHIVE_URL`, `DRIVE_ARCHIVE_SECRET`. כשל מדווח למנהל.
 - **שיחת וואטסאפ** (`customer_chat_view`): בחלון ההיסטוריה מוצגות 40 ההודעות האחרונות עם הלקוח, נמשכות חי מ-Green API (`getChatHistory`), לא נשמרות.
 - "מנהלים" = מספר המנהל + מספרי ההעתק (`notifyManagersWhatsapp`). כפתורי בדיקה לדוח ולתזכורת באדמין.
