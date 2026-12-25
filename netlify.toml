@@ -34,3 +34,24 @@
 
 [functions."open-invoice-reminders"]
   schedule = "@hourly"
+
+# Product pages render live from Turso (product-page function) instead of
+# SSG static files, so product edits need no deploy. force=true overrides
+# the old static products/ directories still in the repo.
+[[redirects]]
+  from = "/products/:slug/"
+  to = "/.netlify/functions/product-page?slug=:slug"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/products/:slug"
+  to = "/.netlify/functions/product-page?slug=:slug"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/sitemap"
+  status = 200
+  force = true

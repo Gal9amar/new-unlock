@@ -4,6 +4,17 @@
  * Creates: products/{slug}/index.html for every product in Turso
  */
 
+// DEPRECATED: product pages render live from Turso via
+// netlify/functions/product-page.js, so SSG deploys are no longer needed
+// (each one cost 15 Netlify credits). The scheduled ssg.yml workflow still
+// runs this script; exiting early makes it a no-op with no commit and no
+// deploy. Run manually with SSG_MANUAL=1 only if static pages are ever
+// needed again.
+if (!process.env.SSG_MANUAL) {
+  console.log('SSG disabled: product pages are dynamic. Set SSG_MANUAL=1 to force.');
+  process.exit(0);
+}
+
 const { createClient } = require('@libsql/client');
 const fs    = require('fs');
 const path  = require('path');
