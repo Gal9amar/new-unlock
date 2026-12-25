@@ -1,3 +1,10 @@
+[build]
+  # SSG auto-commits carry [skip ci]; the workflow then triggers one deploy
+  # via the Admin Publish build hook. Skip the Git-triggered build of those
+  # commits so each publish deploys once (15 credits) instead of twice (30).
+  # Build-hook deploys are never cancelled by the ignore command.
+  ignore = "git log -1 --pretty=%B | grep -q '\\[skip ci\\]'"
+
 [build.environment]
   NODE_VERSION = "22"
   SECRETS_SCAN_OMIT_KEYS = "ADMIN_EMAIL"
